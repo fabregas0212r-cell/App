@@ -326,7 +326,7 @@
     const prompt = `Analiza esta pregunta de examen y sus opciones (si no dice letras, asígnalas en orden A, B, C, D). Responde SOLO JSON válido: {"correcta":"A","razon":"explicación de 6 palabras","opciones":{"A":"...","B":"...","C":"...","D":"..."}}. Texto: ${questionText}`;
 
     try {
-      const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`, {
+      const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${encodeURIComponent(apiKey)}`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
