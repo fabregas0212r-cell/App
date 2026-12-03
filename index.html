@@ -1,336 +1,372 @@
 <!DOCTYPE html>
-<html lang="es" class="dark">
+<html lang="es">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-    <meta name="theme-color" content="#000000">
-    <meta name="mobile-web-app-capable" content="yes">
-    <meta name="apple-mobile-web-app-capable" content="yes">
-    <meta name="apple-mobile-web-app-status-bar-style" content="black">
-    <title>Pulso Quiz - Asistente Háptico</title>
-    <script src="https://cdn.tailwindcss.com"></script>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-    <style>
-        /* Configuración OLED negra absoluta y bloqueo de selección accidental */
-        html, body {
-            background-color: #000000;
-            color: #f4f4f5;
-            font-family: 'Inter', sans-serif;
-            height: 100dvh;
-            margin: 0;
-            padding: 0;
-            overflow: hidden;
-            -webkit-tap-highlight-color: transparent;
-            user-select: none;
-            touch-action: manipulation;
-        }
-
-        /* Anillo animado cuando el micrófono está capturando audio */
-        @keyframes pulse-halo {
-            0% { transform: scale(0.94); opacity: 0.65; }
-            50% { transform: scale(1.12); opacity: 0.2; }
-            100% { transform: scale(0.94); opacity: 0.65; }
-        }
-        .listening-halo-active {
-            animation: pulse-halo 2.2s infinite ease-in-out;
-        }
-
-        /* Destello visual sincronizado con cada pulso físico de vibración */
-        .haptic-flash {
-            background-color: #06281e !important;
-            border-color: #10b981 !important;
-            box-shadow: inset 0 0 32px rgba(16, 185, 129, 0.25);
-        }
-
-        /* Modo Stealth: atenúa toda la pantalla al 3% manteniendo la escucha y el WakeLock */
-        body.stealth-mode #app-shell {
-            opacity: 0.03;
-            transition: opacity 0.35s ease;
-        }
-        body:not(.stealth-mode) #app-shell {
-            opacity: 1;
-            transition: opacity 0.25s ease;
-        }
-
-        /* Scroll discreto dentro del área de resultados */
-        .custom-scroll::-webkit-scrollbar {
-            width: 3px;
-        }
-        .custom-scroll::-webkit-scrollbar-thumb {
-            background: #27272a;
-            border-radius: 9999px;
-        }
-    </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="theme-color" content="#000000">
+<meta name="mobile-web-app-capable" content="yes">
+<title>Pulso Quiz</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  body {
+    background: #000; color: #f4f4f5; font-family: system-ui, -apple-system, sans-serif;
+    min-height: 100dvh; display: flex; flex-direction: column; justify-content: space-between;
+    padding: 14px; user-select: none;
+  }
+  .top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .brand { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 14px; letter-spacing: 0.5px; }
+  .dot { width: 10px; height: 10px; border-radius: 50%; background: #f59e0b; }
+  .dot.ok { background: #10b981; }
+  .badge {
+    font-size: 11px; padding: 4px 9px; border-radius: 999px; border: 1px solid #3f3f46;
+    background: #18181b; color: #fbbf24; cursor: pointer;
+  }
+  .badge.ok { color: #34d399; border-color: #065f46; background: #022c22; }
+  .actions { display: flex; gap: 8px; }
+  .btn-sm {
+    background: #121215; color: #e4e4e7; border: 1px solid #27272a; border-radius: 999px;
+    padding: 7px 12px; font-size: 13px; cursor: pointer;
+  }
+  .btn-sm:active { background: #27272a; }
+  .settings {
+    display: none; background: #0d0d10; border: 1px solid #27272a; border-radius: 16px;
+    padding: 14px; margin-top: 12px; flex-direction: column; gap: 10px;
+  }
+  .settings.open { display: flex; }
+  .settings label { font-size: 12px; color: #a1a1aa; display: block; margin-bottom: 4px; }
+  .settings input, .settings select {
+    width: 100%; background: #000; color: #fff; border: 1px solid #3f3f46;
+    border-radius: 10px; padding: 10px; font-size: 14px;
+  }
+  .row { display: flex; gap: 8px; }
+  .btn-primary {
+    flex: 1; background: #10b981; color: #000; font-weight: 700; border: none;
+    border-radius: 10px; padding: 11px; font-size: 14px; cursor: pointer;
+  }
+  .btn-sec {
+    flex: 1; background: #18181b; color: #e4e4e7; border: 1px solid #3f3f46;
+    border-radius: 10px; padding: 11px; font-size: 13px; cursor: pointer;
+  }
+  .card {
+    background: #09090b; border: 1px solid #1f1f23; border-radius: 20px;
+    padding: 18px 14px; margin: 12px 0; flex: 1; display: flex; flex-direction: column; gap: 14px;
+  }
+  .mic-wrap { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+  .mic {
+    width: 82px; height: 82px; border-radius: 50%; border: 2px solid #27272a;
+    background: #121215; color: #a1a1aa; font-weight: 700; font-size: 12px;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; cursor: pointer;
+  }
+  .mic.live { border-color: #10b981; color: #10b981; box-shadow: 0 0 22px rgba(16,185,129,0.25); }
+  .status { font-size: 12px; letter-spacing: 1px; color: #a1a1aa; font-weight: 600; }
+  .box {
+    background: #000; border: 1px solid #1f1f23; border-radius: 12px; padding: 12px;
+    font-size: 13px; color: #a1a1aa; min-height: 58px; line-height: 1.4;
+  }
+  .res {
+    background: #000; border: 1px solid #1f1f23; border-radius: 14px; padding: 12px;
+    display: flex; gap: 12px; align-items: flex-start;
+  }
+  .letter {
+    min-width: 48px; height: 48px; border-radius: 12px; background: #121215; border: 1px solid #27272a;
+    display: flex; align-items: center; justify-content: center; font-size: 22px; font-weight: 800; color: #71717a;
+  }
+  .letter.hit { background: #022c22; border-color: #10b981; color: #34d399; }
+  .opts { display: flex; flex-direction: column; gap: 5px; margin-top: 8px; font-size: 12px; }
+  .opt { padding: 6px 8px; border-radius: 8px; background: #121215; color: #a1a1aa; }
+  .opt.hit { background: #022c22; color: #6ee7b7; border: 1px solid #065f46; font-weight: 600; }
+  .hint { text-align: center; font-size: 11px; color: #52525b; margin-bottom: 8px; }
+  .bottom { display: flex; gap: 8px; }
+  .bottom input {
+    flex: 1; background: #09090b; border: 1px solid #27272a; border-radius: 999px;
+    padding: 11px 14px; color: #fff; font-size: 13px;
+  }
+  .bottom button {
+    background: #18181b; color: #fff; border: 1px solid #3f3f46; border-radius: 999px;
+    padding: 0 16px; font-size: 13px; font-weight: 600; cursor: pointer;
+  }
+  .stealth {
+    display: none; position: fixed; inset: 0; background: #000; z-index: 999;
+    align-items: flex-end; justify-content: center; padding-bottom: 24px; color: #18181b; font-size: 11px;
+  }
+  .stealth.on { display: flex; }
+</style>
 </head>
-<body class="bg-black text-zinc-100">
+<body onclick="handleBgTap(event)">
 
-    <!-- Contenedor principal de pantalla completa (100dvh) -->
-    <div id="app-shell" class="h-[100dvh] flex flex-col justify-between p-4 max-w-lg mx-auto relative">
-
-        <!-- Barra Superior: Título, Estado API, Instalar, Stealth y Ajustes -->
-        <header class="flex items-center justify-between gap-2 z-20 shrink-0">
-            <div class="flex items-center gap-2">
-                <span id="api-status-dot" class="w-2.5 h-2.5 rounded-full bg-amber-500 transition-colors" title="Estado de API Key"></span>
-                <span class="text-xs font-bold tracking-widest text-zinc-200 uppercase">PULSO QUIZ</span>
-                <span id="api-status-badge" class="text-[10px] px-2 py-0.5 rounded-full bg-[#0B0B0D] border border-[#1F1F23] text-amber-400 font-medium">
-                    Sin API
-                </span>
-            </div>
-
-            <div class="flex items-center gap-1.5">
-                <!-- Botón Instalar PWA (visible automáticamente cuando Chrome dispara beforeinstallprompt) -->
-                <button id="install-btn" type="button" class="hidden text-xs px-2.5 py-2 rounded-xl bg-emerald-950/70 border border-emerald-500/40 text-emerald-300 font-medium active:scale-95 transition flex items-center gap-1">
-                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/>
-                    </svg>
-                    <span>Instalar</span>
-                </button>
-
-                <!-- Botón Modo Stealth -->
-                <button id="stealth-btn" type="button" class="text-xs px-2.5 py-2 rounded-xl bg-[#0B0B0D] border border-[#1F1F23] text-zinc-300 hover:border-zinc-700 active:scale-95 transition flex items-center gap-1.5">
-                    <svg class="w-3.5 h-3.5 text-zinc-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"/>
-                    </svg>
-                    <span>Stealth</span>
-                </button>
-
-                <!-- Botón Ajustes (Engranaje) -->
-                <button id="settings-btn" type="button" aria-label="Ajustes" class="p-2 rounded-xl bg-[#0B0B0D] border border-[#1F1F23] text-zinc-300 hover:border-zinc-700 active:scale-95 transition">
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/>
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
-                    </svg>
-                </button>
-            </div>
-        </header>
-
-        <!-- Área Central Interactiva:
-             - 1 toque en el fondo repite la última vibración
-             - Doble toque en cualquier lugar activa/desactiva Stealth Mode -->
-        <main id="touch-stage" class="flex-1 my-3 rounded-3xl bg-[#000000] border border-[#1F1F23] flex flex-col justify-between p-4 overflow-hidden transition-colors duration-100 relative">
-
-            <!-- Control de Micrófono y Estado Visual -->
-            <div class="flex flex-col items-center pt-1 shrink-0">
-                <div class="relative flex items-center justify-center mb-2.5">
-                    <div id="mic-halo" class="hidden absolute w-24 h-24 rounded-full bg-emerald-500/20 listening-halo-active pointer-events-none"></div>
-                    <button id="mic-btn" type="button" class="relative z-10 w-20 h-20 rounded-full bg-[#0B0B0D] border-2 border-[#1F1F23] flex flex-col items-center justify-center shadow-lg active:scale-95 transition-all">
-                        <svg id="mic-icon" class="w-7 h-7 text-zinc-400 mb-0.5 transition-colors" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M19 11a7 7 0 01-7 7m0 0a7 7 0 01-7-7m7 7v4m0 0H8m4 0h4m-4-8a3 3 0 01-3-3V5a3 3 0 116 0v6a3 3 0 01-3 3z"/>
-                        </svg>
-                        <span id="mic-label" class="text-[10px] font-semibold uppercase tracking-wider text-zinc-500">Activar</span>
-                    </button>
-                </div>
-
-                <!-- Indicador de estado claro -->
-                <div class="flex items-center gap-2">
-                    <span id="state-pill" class="text-xs font-semibold tracking-wide text-zinc-400 uppercase">
-                        En espera
-                    </span>
-                </div>
-            </div>
-
-            <!-- Tarjeta de Transcripción en Vivo y Búfer Inteligente -->
-            <div class="my-2.5 bg-[#0B0B0D] border border-[#1F1F23] rounded-2xl p-3 flex flex-col justify-between gap-2 shrink-0">
-                <p id="transcript-box" class="text-xs text-zinc-400 italic leading-relaxed max-h-20 overflow-y-auto custom-scroll">
-                    Toca el micrófono y lee la pregunta junto con las opciones...
-                </p>
-                <div id="buffer-bar" class="hidden flex items-center justify-between pt-2 border-t border-[#1F1F23]">
-                    <span id="pause-hint" class="text-[10px] text-zinc-500">Auto-envío tras 2.2s de silencio</span>
-                    <button id="analyze-now-btn" type="button" class="px-3 py-1.5 rounded-xl bg-emerald-500/15 border border-emerald-500/40 text-emerald-400 text-xs font-semibold active:scale-95 transition">
-                        Analizar ya →
-                    </button>
-                </div>
-            </div>
-
-            <!-- Tarjeta de Resultado Estructurado (Pregunta + Opciones A, B, C, D + Razón) -->
-            <div class="flex-1 overflow-y-auto custom-scroll space-y-2.5 pr-0.5">
-                <!-- Encabezado de respuesta háptica -->
-                <div class="bg-[#0B0B0D] border border-[#1F1F23] rounded-2xl p-3 flex items-center justify-between">
-                    <div class="flex items-center gap-3">
-                        <div id="big-letter" class="w-11 h-11 rounded-xl bg-black border border-[#1F1F23] flex items-center justify-center text-2xl font-bold text-zinc-700">
-                            —
-                        </div>
-                        <div>
-                            <p id="vibration-desc" class="text-xs font-semibold text-zinc-300">Sin respuesta aún</p>
-                            <p id="reason-text" class="text-[11px] text-zinc-500 leading-snug mt-0.5">
-                                1 pulso = A · 2 = B · 3 = C · 4 = D
-                            </p>
-                        </div>
-                    </div>
-                    <button id="repeat-btn" type="button" class="hidden p-2.5 rounded-xl bg-black border border-[#1F1F23] text-emerald-400 active:scale-95 transition" title="Repetir vibración">
-                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
-                        </svg>
-                    </button>
-                </div>
-
-                <!-- Desglose de la pregunta y las 4 opciones detectadas -->
-                <div id="breakdown-card" class="hidden bg-[#0B0B0D] border border-[#1F1F23] rounded-2xl p-3 space-y-2">
-                    <p id="parsed-question" class="text-xs font-medium text-zinc-200 leading-snug"></p>
-                    <div id="parsed-options" class="space-y-1.5">
-                        <!-- Opciones A, B, C, D generadas dinámicamente -->
-                    </div>
-                </div>
-            </div>
-
-            <!-- Pie de ayuda táctil -->
-            <div class="pt-2 text-center shrink-0">
-                <p class="text-[10px] text-zinc-600">
-                    1 toque en fondo: repetir vibración · Doble toque: modo Stealth
-                </p>
-            </div>
-        </main>
-
-        <!-- Barra Inferior: Entrada rápida por texto para pruebas silenciosas -->
-        <footer class="shrink-0 z-20">
-            <form id="text-test-form" class="flex gap-2">
-                <input
-                    id="text-test-input"
-                    type="text"
-                    placeholder="Prueba escrita: Ej. Planeta rojo. Venus, Marte, Júpiter, Saturno"
-                    class="flex-1 bg-[#0B0B0D] border border-[#1F1F23] rounded-xl px-3.5 py-2.5 text-xs text-zinc-200 placeholder-zinc-600 focus:outline-none focus:border-emerald-500/50"
-                >
-                <button type="submit" class="px-4 py-2.5 rounded-xl bg-[#0B0B0D] border border-[#1F1F23] text-xs font-semibold text-zinc-300 hover:border-zinc-700 active:scale-95 transition">
-                    Enviar
-                </button>
-            </form>
-        </footer>
+  <div>
+    <div class="top">
+      <div class="brand">
+        <span id="dot" class="dot"></span>
+        <span>PULSO QUIZ</span>
+        <button id="apiBadge" class="badge" onclick="toggleSettings()">Sin API</button>
+      </div>
+      <div class="actions">
+        <button class="btn-sm" onclick="toggleStealth()">Stealth</button>
+        <button class="btn-sm" onclick="toggleSettings()">⚙️</button>
+      </div>
     </div>
 
-    <!-- Modal de Ajustes (⚙️): API Key de Gemini, Tiempo de Pausa y Calibración Háptica -->
-    <div id="settings-modal" class="hidden fixed inset-0 z-50 bg-black/85 backdrop-blur-sm flex items-center justify-center p-4">
-        <div class="w-full max-w-md bg-[#0B0B0D] border border-[#1F1F23] rounded-3xl p-5 space-y-5 shadow-2xl">
-            <div class="flex items-center justify-between">
-                <h2 class="text-sm font-bold tracking-wide text-zinc-100 uppercase">Configuración Pulso Quiz</h2>
-                <button id="close-settings-btn" type="button" class="p-2 rounded-xl bg-black border border-[#1F1F23] text-zinc-400 hover:text-zinc-200">
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
-                    </svg>
-                </button>
-            </div>
+    <div id="settingsBox" class="settings">
+      <div>
+        <label>Clave de API de Gemini (AQ... o AIza...)</label>
+        <input id="apiKeyInput" type="text" placeholder="Pega aquí tu clave copiada...">
+      </div>
+      <div>
+        <label>Pausa antes de analizar voz</label>
+        <select id="pauseSelect">
+          <option value="1500">1.5 segundos (rápido)</option>
+          <option value="2200" selected>2.2 segundos (normal)</option>
+          <option value="3000">3.0 segundos (lectura larga)</option>
+        </select>
+      </div>
+      <div class="row">
+        <button class="btn-sec" onclick="testAllVibrations()">Probar vibración (1-2-3-4)</button>
+        <button class="btn-primary" onclick="saveSettings()">Guardar</button>
+      </div>
+    </div>
+  </div>
 
-            <!-- Campo Gemini API Key -->
-            <div class="space-y-1.5">
-                <label for="api-key-input" class="block text-xs font-medium text-zinc-300">
-                    Gemini API Key (Google AI Studio)
-                </label>
-                <input
-                    id="api-key-input"
-                    type="password"
-                    placeholder="AIzaSy..."
-                    class="w-full bg-black border border-[#1F1F23] rounded-xl px-3.5 py-3 text-xs text-zinc-100 placeholder-zinc-600 focus:outline-none focus:border-emerald-500"
-                >
-                <p class="text-[11px] text-zinc-500 leading-relaxed">
-                    Se guarda únicamente en la memoria local de tu dispositivo (<code class="text-zinc-400">localStorage</code>). Obtén tu clave gratuita en <span class="text-emerald-400">aistudio.google.com</span>.
-                </p>
-            </div>
-
-            <!-- Control deslizante de Pausa de Silencio (1.5s a 4.0s) -->
-            <div class="space-y-2">
-                <div class="flex items-center justify-between">
-                    <label for="silence-slider" class="text-xs font-medium text-zinc-300">
-                        Pausa antes de analizar
-                    </label>
-                    <span id="silence-value-label" class="text-xs font-bold text-emerald-400">2.2 s</span>
-                </div>
-                <input
-                    id="silence-slider"
-                    type="range"
-                    min="1.5"
-                    max="4.0"
-                    step="0.1"
-                    value="2.2"
-                    class="w-full accent-emerald-500 bg-black h-2 rounded-lg cursor-pointer"
-                >
-                <p class="text-[11px] text-zinc-500">
-                    Tiempo de espera tras dejar de hablar para enviar automáticamente la pregunta y opciones.
-                </p>
-            </div>
-
-            <!-- Calibración del Motor de Vibración -->
-            <div class="space-y-2 pt-1 border-t border-[#1F1F23]">
-                <span class="block text-xs font-medium text-zinc-300">Calibración háptica</span>
-                <button id="test-all-vibe-btn" type="button" class="w-full py-3 px-4 rounded-xl bg-black border border-[#1F1F23] hover:border-emerald-500/50 text-xs font-semibold text-zinc-200 active:scale-95 transition flex items-center justify-center gap-2">
-                    <svg class="w-4 h-4 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 18h.01M8 21h8a2 2 0 002-2V5a2 2 0 00-2-2H8a2 2 0 00-2 2v14a2 2 0 002 2z"/>
-                    </svg>
-                    <span>Probar vibración (1-2-3-4)</span>
-                </button>
-                <p id="vibe-support-note" class="text-[11px] text-zinc-500 text-center"></p>
-            </div>
-
-            <!-- Botón Guardar Ajustes -->
-            <button id="save-settings-btn" type="button" class="w-full py-3 rounded-xl bg-emerald-500 text-black font-bold text-xs uppercase tracking-wider active:scale-95 transition">
-                Guardar configuración
-            </button>
-        </div>
+  <div class="card">
+    <div class="mic-wrap">
+      <button id="micBtn" class="mic" onclick="toggleMic()">
+        <span style="font-size:22px;">🎙️</span>
+        <span id="micLabel">ACTIVAR</span>
+      </button>
+      <div id="statusText" class="status">EN ESPERA</div>
     </div>
 
-    <!-- Banner de mensajes internos (reemplazo seguro sin alert/confirm) -->
-    <div id="toast-banner" class="hidden fixed bottom-20 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-full bg-zinc-900 border border-zinc-700 text-xs text-zinc-100 shadow-xl whitespace-nowrap">
+    <div class="box">
+      <div id="transcriptText">Toca el micrófono y lee la pregunta junto con las opciones...</div>
+      <button id="nowBtn" class="btn-sm" style="display:none;margin-top:8px;border-color:#10b981;color:#34d399;" onclick="processNow()">Analizar ya →</button>
     </div>
 
-    <script>
-        /**
-         * ============================================================================
-         * 1. CONFIGURACIÓN PWA DINÁMICA (MANIFEST + SERVICE WORKER EN BLOB)
-         * Permite que Chrome en Android detecte la app como instalable en pantalla
-         * de inicio incluso si se aloja como un único archivo HTML.
-         * ============================================================================
-         */
-        (function setupPWA() {
-            const svgIcon = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" rx="112" fill="#000000"/><circle cx="256" cy="256" r="148" fill="none" stroke="#10B981" stroke-width="28"/><circle cx="256" cy="256" r="56" fill="#10B981"/></svg>`;
-            const iconUrl = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svgIcon);
+    <div class="res">
+      <div id="resLetter" class="letter">—</div>
+      <div style="flex:1;">
+        <div id="resTitle" style="font-weight:700;font-size:14px;">Sin respuesta aún</div>
+        <div id="resSub" style="font-size:12px;color:#71717a;margin-top:2px;">1 pulso = A · 2 = B · 3 = C · 4 = D</div>
+        <div id="optsList" class="opts"></div>
+      </div>
+    </div>
+  </div>
 
-            const manifest = {
-                name: 'Pulso Quiz - Asistente Háptico',
-                short_name: 'Pulso Quiz',
-                description: 'Asistente de exámenes por voz con respuestas mediante vibración táctil',
-                start_url: location.href,
-                display: 'standalone',
-                orientation: 'portrait',
-                background_color: '#000000',
-                theme_color: '#000000',
-                icons: [
-                    { src: iconUrl, sizes: '192x192', type: 'image/svg+xml', purpose: 'any maskable' },
-                    { src: iconUrl, sizes: '512x512', type: 'image/svg+xml', purpose: 'any maskable' }
-                ]
-            };
+  <div>
+    <div class="hint">1 toque en fondo: repetir vibración · Doble toque: modo Stealth</div>
+    <div class="bottom">
+      <input id="manualInput" type="text" placeholder="Prueba escrita: Ej. Planeta rojo. Venus, Marte">
+      <button onclick="sendManual()">Enviar</button>
+    </div>
+  </div>
 
-            const manifestBlob = new Blob([JSON.stringify(manifest)], { type: 'application/manifest+json' });
-            const manifestLink = document.createElement('link');
-            manifestLink.rel = 'manifest';
-            manifestLink.href = URL.createObjectURL(manifestBlob);
-            document.head.appendChild(manifestLink);
+  <div id="stealthLayer" class="stealth" onclick="handleBgTap(event)">Doble toque para salir</div>
 
-            // Registrar Service Worker mínimo mediante Blob para cumplir criterios PWA
-            if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
-                const swCode = `
-                    self.addEventListener('install', (e) => self.skipWaiting());
-                    self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));
-                    self.addEventListener('fetch', (e) => {});
-                `;
-                const swBlob = new Blob([swCode], { type: 'application/javascript' });
-                navigator.serviceWorker.register(URL.createObjectURL(swBlob)).catch(() => {});
-            }
-        })();
+<script>
+  let apiKey = "";
+  let pauseMs = 2200;
+  let lastLetter = "";
+  let listening = false;
+  let recognition = null;
+  let bufferText = "";
+  let silenceTimer = null;
+  let lastTap = 0;
 
-        /**
-         * ============================================================================
-         * 2. CONSTANTES DE VIBRACIÓN Y ESTADO DE LA APLICACIÓN
-         * ============================================================================
-         */
-        const STORAGE_KEYS = {
-            API_KEY: 'pulso_gemini_api_key',
-            PAUSE_SEC: 'pulso_silence_seconds'
-        };
+  try {
+    apiKey = localStorage.getItem("pq_key") || "";
+    pauseMs = Number(localStorage.getItem("pq_pause") || 2200);
+  } catch (e) {}
 
-        const HAPTIC_MAP = {
-            A: { pattern: [380], label: '1 vibración · Opción A' },
-            B: { pattern: [380, 280, 380], label: '2 vibraciones · Opción B' },
-            C: { pattern: [380, 280, 380, 280, 380], label: '3 vibraciones · Opción C' },
-            D: { pattern: [380, 280, 380, 280, 380, 280, 380], label: '4 vibraciones · Opción D' }
-        };
+  function refreshBadge() {
+    const badge = document.getElementById("apiBadge");
+    const dot = document.getElementById("dot");
+    document.getElementById("apiKeyInput").value = apiKey;
+    document.getElementById("pauseSelect").value = String(pauseMs);
+    if (apiKey.trim().length > 10) {
+      badge.textContent = "API Lista";
+      badge.classList.add("ok");
+      dot.classList.add("ok");
+    } else {
+      badge.textContent = "Sin API";
+      badge.classList.remove("ok");
+      dot.classList.remove("ok");
+    }
+  }
+  refreshBadge();
 
-        const appState = {
-            apiKey: localStorage.getI
+  function toggleSettings() {
+    document.getElementById("settingsBox").classList.toggle("open");
+  }
+
+  function saveSettings() {
+    apiKey = document.getElementById("apiKeyInput").value.trim();
+    pauseMs = Number(document.getElementById("pauseSelect").value || 2200);
+    try {
+      localStorage.setItem("pq_key", apiKey);
+      localStorage.setItem("pq_pause", String(pauseMs));
+    } catch (e) {}
+    refreshBadge();
+    document.getElementById("settingsBox").classList.remove("open");
+  }
+
+  function vibrateLetter(letter) {
+    const map = {
+      A: [380],
+      B: [380, 260, 380],
+      C: [380, 260, 380, 260, 380],
+      D: [380, 260, 380, 260, 380, 260, 380]
+    };
+    const pattern = map[letter];
+    if (pattern && navigator.vibrate) {
+      navigator.vibrate(pattern);
+    }
+  }
+
+  function testAllVibrations() {
+    if (!navigator.vibrate) {
+      alert("Este navegador no soporta vibración.");
+      return;
+    }
+    navigator.vibrate([320, 500, 320, 220, 320, 500, 320, 220, 320, 220, 320]);
+  }
+
+  function toggleStealth() {
+    document.getElementById("stealthLayer").classList.toggle("on");
+  }
+
+  function handleBgTap(e) {
+    if (e.target.closest("button, input, select, .settings")) return;
+    const now = Date.now();
+    if (now - lastTap < 320) {
+      toggleStealth();
+      lastTap = 0;
+    } else {
+      lastTap = now;
+      if (lastLetter) vibrateLetter(lastLetter);
+    }
+  }
+
+  function toggleMic() {
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SR) {
+      document.getElementById("statusText").textContent = "USA CHROME PARA VOZ";
+      return;
+    }
+    if (listening) {
+      listening = false;
+      if (recognition) recognition.stop();
+      document.getElementById("micBtn").classList.remove("live");
+      document.getElementById("micLabel").textContent = "ACTIVAR";
+      document.getElementById("statusText").textContent = "EN ESPERA";
+      return;
+    }
+    listening = true;
+    document.getElementById("micBtn").classList.add("live");
+    document.getElementById("micLabel").textContent = "OYENDO";
+    document.getElementById("statusText").textContent = "ESCUCHANDO...";
+    startSR(SR);
+  }
+
+  function startSR(SR) {
+    if (!listening) return;
+    recognition = new SR();
+    recognition.lang = "es-ES";
+    recognition.continuous = true;
+    recognition.interimResults = true;
+
+    recognition.onresult = (event) => {
+      let full = "";
+      for (let i = 0; i < event.results.length; i++) {
+        full += event.results[i][0].transcript + " ";
+      }
+      bufferText = full.trim();
+      if (bufferText) {
+        document.getElementById("transcriptText").textContent = bufferText;
+        document.getElementById("nowBtn").style.display = "inline-block";
+        clearTimeout(silenceTimer);
+        silenceTimer = setTimeout(() => processNow(), pauseMs);
+      }
+    };
+
+    recognition.onend = () => {
+      if (listening) {
+        try { recognition.start(); } catch (e) {}
+      }
+    };
+
+    try { recognition.start(); } catch (e) {}
+  }
+
+  function processNow() {
+    clearTimeout(silenceTimer);
+    document.getElementById("nowBtn").style.display = "none";
+    const q = bufferText.trim();
+    bufferText = "";
+    if (recognition && listening) {
+      try { recognition.stop(); } catch (e) {}
+    }
+    if (q) askGemini(q);
+  }
+
+  function sendManual() {
+    const inp = document.getElementById("manualInput");
+    const q = inp.value.trim();
+    if (!q) return;
+    inp.value = "";
+    document.getElementById("transcriptText").textContent = q;
+    askGemini(q);
+  }
+
+  async function askGemini(questionText) {
+    if (!apiKey) {
+      toggleSettings();
+      document.getElementById("statusText").textContent = "PEGA TU API KEY PRIMERO";
+      return;
+    }
+    document.getElementById("statusText").textContent = "ANALIZANDO...";
+    const prompt = `Analiza esta pregunta de examen y sus opciones (si no dice letras, asígnalas en orden A, B, C, D). Responde SOLO JSON válido: {"correcta":"A","razon":"explicación de 6 palabras","opciones":{"A":"...","B":"...","C":"...","D":"..."}}. Texto: ${questionText}`;
+
+    try {
+      const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: prompt }] }],
+          generationConfig: { responseMimeType: "application/json" }
+        })
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error?.message || "Error de API");
+      const raw = data.candidates?.[0]?.content?.parts?.[0]?.text || "{}";
+      const parsed = JSON.parse(raw);
+      const letter = (parsed.correcta || "").toUpperCase().replace(/[^ABCD]/g, "").slice(0, 1) || "A";
+
+      lastLetter = letter;
+      vibrateLetter(letter);
+
+      const box = document.getElementById("resLetter");
+      box.textContent = letter;
+      box.classList.add("hit");
+      document.getElementById("resTitle").textContent = `Opción ${letter} (${{A:1,B:2,C:3,D:4}[letter]} pulsos)`;
+      document.getElementById("resSub").textContent = parsed.razon || "";
+
+      const list = document.getElementById("optsList");
+      list.innerHTML = "";
+      if (parsed.opciones) {
+        ["A", "B", "C", "D"].forEach(k => {
+          if (parsed.opciones[k]) {
+            const div = document.createElement("div");
+            div.className = "opt" + (k === letter ? " hit" : "");
+            div.textContent = `${k}) ${parsed.opciones[k]}`;
+            list.appendChild(div);
+          }
+        });
+      }
+      document.getElementById("statusText").textContent = listening ? "ESCUCHANDO..." : "LISTO";
+    } catch (err) {
+      document.getElementById("statusText").textContent = "ERROR DE CONEXIÓN O CLAVE";
+      document.getElementById("resSub").textContent = err.message;
+    }
+  }
+</script>
+</body>
+</html>
