@@ -369,6 +369,8 @@
       document.getElementById("resSub").textContent = err.message;
     }
   }
+ if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
+ 
 </script>
 </body>
 </html>
